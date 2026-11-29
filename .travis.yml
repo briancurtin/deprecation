@@ -12,4 +12,3 @@ install: "pip install -r test-requirements.txt"
 script: python -m unittest discover
 after_success:
   - coverage run -m unittest discover
-  - codecov
