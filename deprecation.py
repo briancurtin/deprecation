@@ -244,18 +244,44 @@ def deprecated(deprecated_in=None, removed_in=None, current_version=None,
 
             function.__doc__ = "".join(string_list)
 
+        def _emit_warning():
+            if is_unsupported:
+                cls = UnsupportedWarning
+            else:
+                cls = DeprecatedWarning
+
+            the_warning = cls(function.__name__, deprecated_in,
+                              removed_in, details)
+            warnings.warn(the_warning, category=DeprecationWarning,
+                          stacklevel=3)
+
+        if isinstance(function, type):
+            if should_warn:
+                has_own_new = "__new__" in function.__dict__
+                orig_new = function.__new__
+
+                @functools.wraps(orig_new)
+                def _new(cls, *args, **kwargs):
+                    _emit_warning()
+                    if has_own_new:
+                        next_new = orig_new
+                    else:
+                        next_new = super(function, cls).__new__
+                    if next_new is not object.__new__:
+                        return next_new(cls, *args, **kwargs)
+                    elif cls.__init__ is object.__init__ and (args or kwargs):
+                        raise TypeError(
+                            "%s() takes no arguments" % cls.__name__)
+                    else:
+                        return next_new(cls)
+
+                function.__new__ = staticmethod(_new)
+            return function
+
         @functools.wraps(function)
         def _inner(*args, **kwargs):
             if should_warn:
-                if is_unsupported:
-                    cls = UnsupportedWarning
-                else:
-                    cls = DeprecatedWarning
-
-                the_warning = cls(function.__name__, deprecated_in,
-                                  removed_in, details)
-                warnings.warn(the_warning, category=DeprecationWarning,
-                              stacklevel=2)
+                _emit_warning()
 
             return function(*args, **kwargs)
         return _inner
