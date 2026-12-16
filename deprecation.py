@@ -145,6 +145,10 @@ def deprecated(deprecated_in=None, removed_in=None, current_version=None,
                     a replacement method, such as "Use the foo_bar
                     method instead". By default there are no details.
     """
+    if (callable(deprecated_in) and removed_in is None
+            and current_version is None and not details):
+        return deprecated()(deprecated_in)
+
     # You can't just jump to removal. It's weird, unfair, and also makes
     # building up the docstring weird.
     if deprecated_in is None and removed_in is not None:
